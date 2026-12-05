@@ -1,0 +1,11 @@
+# Local Go toolchain, pinned to the minor version `go.mod` asks for (CI reads the
+# same directive with `go-version-file: go.mod`).
+#
+# Why not the global `go = "latest"`: a newer toolchain than the module's breaks
+# the local gate. golangci-lint cannot decode a newer toolchain's export data, so
+# `make lint` dies with "could not import time (... export data version 5 is
+# greater than maximum supported version 4)", which reads like a code defect.
+# wsdash's module is Go 1.27, so the toolchain follows it and golangci-lint was
+# bumped to v2.15.0, the first one that reads 1.27 export data.
+[tools]
+go = "1.27"

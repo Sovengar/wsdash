@@ -1,18 +1,11 @@
-# Toolchain: prefer a mise-managed Go when the one in PATH is not usable
-# (`go` and `GOROOT` can disagree on this machine). Override with `make GO=/path/go`.
-# When GOROOT points at a different Go than the binary: `GOROOT=/usr/lib/go make check GO=/usr/bin/go`.
 SHELL := /bin/bash
 
-GO ?= $(shell ls -d $(HOME)/.local/share/mise/installs/go/*/bin/go 2>/dev/null | tail -1)
-ifeq ($(GO),)
-GO := go
-endif
 
 BIN := bin/wsdash
 PKG := ./...
 
 # Same version gitdash and dbx use; run with `go run`, no global binary.
-GOLANGCI_LINT_VERSION := v2.13.2
+GOLANGCI_LINT_VERSION := v2.15.0
 MUTATE_BASE ?= main
 
 # Coverage: the deduplicated `go test -coverprofile` output plus main()'s subprocess profile.
@@ -20,6 +13,14 @@ COVER_PROFILE ?= coverage.out
 COVER_MAIN ?= .covmain/main.txt
 
 .PHONY: build install test lint fmt-check check run coverage coverage-check mutate-all mutate-all-diff mutate-dry clean
+
+# Toolchain: every Go invocation below runs through the project one, resolved by
+# "mise which go", which honours this directory's .mise.toml even when mise's shims
+# are not first in PATH (this machine puts the static installs/ dirs in front of
+# them). GOROOT is cleared because a stale one can disagree with the binary.
+# Override with: make GO=/path/to/go
+GO_BIN ?= $(shell mise which go 2>/dev/null || command -v go)
+GO     ?= env -u GOROOT $(GO_BIN)
 
 build:
 	@mkdir -p bin

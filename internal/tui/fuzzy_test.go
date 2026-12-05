@@ -120,7 +120,7 @@ func TestEnterInSearchDoesNotLaunch(t *testing.T) {
 	launched := false
 	m.LaunchFunc = func(project.Project) error { launched = true; return nil }
 	next, _ := pressKey(m, "/")
-	next, cmd := pressKey(next.(Model), "enter")
+	_, cmd := pressKey(next.(Model), "enter")
 	if cmd != nil {
 		t.Fatal("enter in search should not quit")
 	}
