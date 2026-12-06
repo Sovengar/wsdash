@@ -6,13 +6,17 @@ PKG := ./...
 
 # Same version gitdash and dbx use; run with `go run`, no global binary.
 GOLANGCI_LINT_VERSION := v2.15.0
+
+# Pinned here too: the scan reaches the vulnerability database, so it is its own
+# command and its own CI job, never mixed into the format/lint signal.
+GOVULNCHECK_VERSION := v1.10.0
 MUTATE_BASE ?= main
 
 # Coverage: the deduplicated `go test -coverprofile` output plus main()'s subprocess profile.
 COVER_PROFILE ?= coverage.out
 COVER_MAIN ?= .covmain/main.txt
 
-.PHONY: build install test lint fmt-check check run coverage coverage-check mutate-all mutate-all-diff mutate-dry clean
+.PHONY: build install test lint fmt-check vuln check run coverage coverage-check mutate-all mutate-all-diff mutate-dry clean
 
 # Toolchain: every Go invocation below runs through the project one, resolved by
 # "mise which go", which honours this directory's .mise.toml even when mise's shims
@@ -31,18 +35,20 @@ install: build
 	install -m 0755 $(BIN) $(HOME)/.local/bin/wsdash
 
 fmt-check:
-	@files="$$(find . -name '*.go' -not -path './bin/*')"; \
-	unformatted="$$(gofmt -l $$files)"; \
-	if [ -n "$$unformatted" ]; then echo "not gofmt-clean:"; echo "$$unformatted"; exit 1; fi
+	@scripts/fmt-check.sh
 
-# lint: fmt-check + golangci-lint (version pinned, always via go run).
-lint: fmt-check
+vuln:
+	$(GO) run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+# golangci-lint only: formatting is its own command (fmt-check), so a linter or
+# toolchain break cannot hide it. Version pinned, always via go run.
+lint:
 	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run
 
 test:
 	$(GO) test -race -count=1 $(PKG)
 
-check: build lint test
+check: fmt-check build lint vuln test
 
 # .covmain is deleted, not reused: a previous build's counters point at ranges
 # today's code no longer has.

@@ -21,9 +21,11 @@ cierre normal; los errores siguen saliendo con 1.
 
 ## CI
 
-Mismo gate que `gitdash`: `.github/workflows/ci-fast.yml` (build + test por
-commit en ramas) y `.github/workflows/ci.yml` (Lint, Test con gate de cobertura
-del diff y Mutation, en PR y en `main`). Local: `make check` = build + lint +
-test; `make coverage-check` = gate de cobertura; `make mutate-all` = calibración
-de mutación (obligatoria antes de que el job Mutation pueda pasar: el
-allowlist está vacío a propósito).
+Un solo workflow, `.github/workflows/ci.yml`, para cada commit: todo push a
+cualquier rama y todo PR. Jobs `Lint` (fmt-check y luego golangci-lint), `Vuln`
+(govulncheck, **no** es check requerido: necesita red), `Test` (gate de cobertura
+del diff, sin suelo sobre el total) y `Mutation` (solo PR no draft). Ya no hay
+`ci-fast.yml`: el workflow gemelo duplicaba la señal. Local: `make check` =
+fmt-check + build + lint + vuln + test; `make coverage-check` = gate de cobertura;
+`make mutate-all` = calibración de mutación (obligatoria antes de que el job
+Mutation pueda pasar: el allowlist está vacío a propósito).

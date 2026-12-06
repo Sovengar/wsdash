@@ -1,22 +1,25 @@
 name: CI
 
-# No `paths` filters: this runs on every PR and on every push to `main`.
+# No `paths` filters: this runs on every PR and on every branch push.
 on:
   pull_request:
     # ready_for_review: a draft flipped to ready reports Mutation too.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    # Every branch, main included: a commit on a branch with no PR must get the
+    # same signal as one with a PR. Tags are excluded on purpose: a release owns them.
+    branches: ['**']
   workflow_dispatch:
 
 # Least privilege by default; every job inherits this.
 permissions:
   contents: read
 
-# A new push cancels the previous run of the same ref; main is exempt.
+# One group per BRANCH, not per ref: a push and the PR event of the same branch
+# would otherwise run the same stages twice. main is exempt from cancellation.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ (github.head_ref || github.ref) != 'refs/heads/main' }}
 
 jobs:
   Lint:
@@ -35,9 +38,37 @@ jobs:
           cache-dependency-path: |
             go.sum
             Makefile
-      # Same path as `make lint` locally: golangci-lint v2.13.2 via the Makefile.
+      # Formatting first: one second, no network, no typecheck. A formatting break is
+      # named before the linter can fail for an unrelated reason.
+      - name: Format check
+        run: make fmt-check
+      # golangci-lint only; formatting already answered above.
       - name: Lint
         run: make lint
+
+  # Its own job, deliberately: the scan reaches the vulnerability database over the
+  # network, so a database outage must not red the required `Lint` check and hide the
+  # formatting result. It is NOT a required context for the same reason: a checker that
+  # depends on the internet is not a gate. Locally: `make vuln`.
+  Vuln:
+    name: Vuln
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          # The Makefile holds GOVULNCHECK_VERSION, so it is part of the cache key.
+          cache-dependency-path: |
+            go.sum
+            Makefile
+      # Same pinned version as the Makefile: v1.1.4.
+      - name: Vulnerability scan
+        run: make vuln
 
   Test:
     name: Test
